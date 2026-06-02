@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle de Armazém Geoconcept</title>
+<style>
+body{font-family:Arial;margin:15px;background:#f4f4f4}
+input,button{padding:10px;margin:4px}
+.card{background:white;padding:12px;margin:8px 0;border-radius:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.top{margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<h2>📦 Controle de Armazém Geoconcept</h2>
+
+<div class="top">
+<button onclick="exportCSV()">📤 Exportar CSV</button>
+<input type="file" id="csvFile" accept=".csv" onchange="importCSV(event)">
+</div>
+
+<input id="produto" placeholder="Nome do produto">
+<button onclick="adicionar()">Adicionar Produto</button>
+
+<br><br>
+
+<input id="pesquisa" placeholder="Pesquisar..." oninput="render()">
+
+<h3>Total de Produtos: <span id="totalProdutos">0</span></h3>
+
+<div id="lista"></div>
+
+<script>
+let produtos = JSON.parse(localStorage.getItem("geoconcept_armazem") || "[]");
+
+function salvar(){
+ localStorage.setItem("geoconcept_armazem", JSON.stringify(produtos));
+ render();
+}
+
+function adicionar(){
+ let nome=document.getElementById("produto").value.trim();
+ if(!nome) return;
+ produtos.push({nome:nome,novo:0,antigo:0,avariado:0});
+ document.getElementById("produto").value="";
+ salvar();
+}
+
+function editar(i){
+ let n=prompt("Novo nome:", produtos[i].nome);
+ if(n){ produtos[i].nome=n; salvar(); }
+}
+
+function apagar(i){
+ if(confirm("Apagar produto?")){
+   produtos.splice(i,1);
+   salvar();
+ }
+}
+
+function alterar(i,campo,v){
+ produtos[i][campo]+=v;
+ if(produtos[i][campo]<0) produtos[i][campo]=0;
+ salvar();
+}
+
+function exportCSV(){
+ let csv="nome,novo,antigo,avariado\n";
+ produtos.forEach(p=>{
+  csv += `"${p.nome}",${p.novo},${p.antigo},${p.avariado}\n`;
+ });
+ let blob=new Blob([csv],{type:'text/csv'});
+ let a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='Controle_Armazem_Geoconcept.csv';
+ a.click();
+}
+
+function importCSV(event){
+ let file=event.target.files[0];
+ if(!file) return;
+ let reader=new FileReader();
+ reader.onload=function(e){
+  let lines=e.target.result.split('\n').slice(1);
+  produtos=[];
+  lines.forEach(line=>{
+   if(!line.trim()) return;
+   let m=line.match(/^"(.*)",(\d+),(\d+),(\d+)$/);
+   if(m){
+    produtos.push({
+      nome:m[1],
+      novo:Number(m[2]),
+      antigo:Number(m[3]),
+      avariado:Number(m[4])
+    });
+   }
+  });
+  salvar();
+  alert("Importado!");
+ };
+ reader.readAsText(file);
+}
+
+function render(){
+ let filtro=document.getElementById("pesquisa").value.toLowerCase();
+
+ let lista=produtos.map((p,i)=>({...p,index:i}))
+ .filter(p=>p.nome.toLowerCase().includes(filtro))
+ .sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+
+ document.getElementById("totalProdutos").innerText=produtos.length;
+
+ let html="";
+ lista.forEach(p=>{
+ let total=p.novo+p.antigo+p.avariado;
+
+ html += `
+ <div class="card">
+   <h3>${p.nome}</h3>
+
+   Total: <b>${total}</b><br>
+   🟢 Novo: <b>${p.novo}</b><br>
+   🟠 Antigo: <b>${p.antigo}</b><br>
+   🔴 Avariado: <b>${p.avariado}</b><br><br>
+
+   <button onclick="editar(${p.index})">✏️ Editar</button>
+   <button onclick="apagar(${p.index})">🗑️ Apagar</button><br><br>
+
+   <div class="row">
+    <button onclick="alterar(${p.index},'novo',1)">+ Novo</button>
+    <button onclick="alterar(${p.index},'novo',-1)">- Novo</button>
+   </div>
+
+   <div class="row">
+    <button onclick="alterar(${p.index},'antigo',1)">+ Antigo</button>
+    <button onclick="alterar(${p.index},'antigo',-1)">- Antigo</button>
+   </div>
+
+   <div class="row">
+    <button onclick="alterar(${p.index},'avariado',1)">+ Avariado</button>
+    <button onclick="alterar(${p.index},'avariado',-1)">- Avariado</button>
+   </div>
+ </div>`;
+ });
+
+ document.getElementById("lista").innerHTML=html;
+}
+render();
+</script>
+</body>
+</html>
